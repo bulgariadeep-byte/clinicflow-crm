@@ -417,7 +417,8 @@
     async function loadSlots() {
       const d = document.getElementById("dateInput").value;
       if (!d) return;
-      const res = await fetch(`${API_BASE}/api/v1/slots?date=${encodeURIComponent(d)}`);
+      const sid = document.getElementById("serviceSelect").value;
+      const res = await fetch(`${API_BASE}/api/v1/slots?date=${encodeURIComponent(d)}&service_id=${encodeURIComponent(sid || "")}`);
       const data = await res.json();
       const grid = document.getElementById("slotsGrid");
       const hidden = document.getElementById("selectedSlot");
@@ -452,6 +453,7 @@
       applyLang();
     };
     document.getElementById("dateInput").addEventListener("change", loadSlots);
+    document.getElementById("serviceSelect").addEventListener("change", loadSlots);
 
     document.getElementById("bookingForm").addEventListener("submit", async (e) => {
       e.preventDefault();

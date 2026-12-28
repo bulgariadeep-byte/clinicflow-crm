@@ -84,6 +84,7 @@ def init_db(db_path=None, seed_demo: bool = True) -> None:
             );
 
             CREATE INDEX IF NOT EXISTS idx_appt_date_slot ON appointments(appointment_date, time_slot);
+            CREATE INDEX IF NOT EXISTS idx_appt_doctor_date_slot ON appointments(doctor_name, appointment_date, time_slot);
             CREATE INDEX IF NOT EXISTS idx_appt_status ON appointments(status);
             CREATE INDEX IF NOT EXISTS idx_appt_ref ON appointments(reference_code);
 

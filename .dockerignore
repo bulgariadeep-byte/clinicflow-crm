@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.git/
+logs/
+data/*.db
+data/*.db-*
+data/*.jsonl
+data/backups/
+.env
+tests/

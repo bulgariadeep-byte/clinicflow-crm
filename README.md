@@ -1,49 +1,33 @@
-# ClinicFlow CRM
+# ClinicFlow CRM (v2.0)
 
-A production-ready, bilingual (**Arabic RTL / English LTR**) medical landing page, smart appointment booking engine, and full clinic CRM platform built with **FastAPI**, **SQLite (WAL)**, and vanilla modern HTML/CSS/JS (zero build-step fragility).
+Bilingual (**Arabic RTL / English LTR**) medical landing page, **per-doctor independent booking engine**, and clinic CRM built with **FastAPI**, **SQLite (WAL)**, and Docker.
 
-## ✨ Key Features
+## ✨ What's New in v2.0
 
-- **Public Booking Portal (`/`)**
-  - Bilingual Arabic (`RTL`) & English (`LTR`) instant toggle
-  - Live service catalog & pricing loaded from SQLite
-  - Conflict-free slot picker (returns HTTP `409 Conflict` on double-booking attempts)
-  - Instant booking confirmation modal with unique reference code (`CF-XXXXX`) & 1-click WhatsApp link
-  - Appointment status lookup by reference code
-  - Quick callback / lead capture form
-- **Admin Clinic CRM (`/admin`)**
-  - Salted PBKDF2 password hashing + HMAC-signed token authentication
-  - Live KPI dashboard & 7-day SVG booking trend chart
-  - Searchable, filterable Appointments table (`new` → `confirmed` → `completed` → `cancelled`)
-  - Leads Inbox with priority badges & WhatsApp outreach links
-  - Services & pricing manager (create / activate / deactivate live)
-  - Clinic settings, CSV export, audit logs, and real-time webhook / phone notification dispatch
-- **REST API (`/docs`)**
-  - Auto-documented OpenAPI endpoints under `/api/v1/`
-  - Sliding-window rate limiting & HTTP security headers
+- **Per-Doctor Independent Scheduling**: Multiple doctors accept bookings at the same hour independently (`GET /api/v1/doctors` + `GET /api/v1/slots?date=...&service_id=...`), while double-booking the same doctor returns `409 Conflict`.
+- **Docker Production Packaging**: `Dockerfile`, `docker-compose.yml`, `.dockerignore`, non-root user, and healthcheck.
+- **WAL-Safe Online Backups**: `scripts/backup_db.sh` creates timestamped SQLite backups without downtime and keeps the newest 14 copies.
+- **Clean Production DB Init**: `scripts/init_clean_db.py` creates a zero-demo-data database for real client handoff.
+- **Configurable CORS**: Lock `CLINICFLOW_CORS_ORIGINS` to the client's domain in production.
 
-## 🚀 Quick Start
+## 🚀 Quick Start (Docker)
 
 ```bash
-pip install -r requirements.txt
 cp .env.example .env
-./start.sh
+docker compose up -d --build
 ```
 
-- Booking portal: `http://127.0.0.1:8099/`
-- Admin CRM: `http://127.0.0.1:8099/admin`
-- OpenAPI Docs: `http://127.0.0.1:8099/docs`
+## 🛠️ Local Start & Ops
 
-> Default local demo login: `admin@clinicflow.local` / `ClinicFlow@2026`. Always change `CLINICFLOW_ADMIN_PASSWORD` and `CLINICFLOW_SECRET_KEY` before production deployment.
+```bash
+./start.sh
+./status.sh
+./scripts/backup_db.sh
+python3 scripts/init_clean_db.py --force
+```
 
-## 🧪 Automated Tests
+## 🧪 Tests
 
 ```bash
 python3 -m unittest tests/test_clinicflow.py -v
 ```
-
-Covers health checks, public catalog & slot availability, booking creation, double-booking `409` prevention, reference lookup, lead capture, auth guards (`401`), service/settings CRUD, CSV export, notification dispatch, and audit logs (`5/5 OK`).
-
-## 🇸🇩 نبذة بالعربية
-
-منصة **ClinicFlow CRM** هي نظام متكامل للعيادات والمراكز الطبية يجمع بين صفحة هبوط طبية احترافية، محرك حجز ذكي يمنع تعارض المواعيد، لوحة تحكم CRM كاملة، وتصدير CSV، وتنبيهات فورية عبر Webhook أو الهاتف، مع دعم كامل للعربية (RTL) والإنجليزية (LTR).

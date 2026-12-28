@@ -24,3 +24,5 @@ TIME_SLOTS = [
 ]
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+CORS_ORIGINS = [o.strip() for o in os.getenv("CLINICFLOW_CORS_ORIGINS", "*").split(",") if o.strip()]

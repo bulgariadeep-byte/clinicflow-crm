@@ -67,14 +67,14 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="ClinicFlow CRM API",
-    version="1.0.0",
+    version="2.0.0",
     description="Commercial-grade bilingual medical landing, smart booking, and patient CRM platform.",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=config.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -118,7 +118,7 @@ def health_check():
     return {
         "status": "ok",
         "service": "clinicflow-crm",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "active_services": services,
         "total_appointments": appts,
         "timestamp": now_iso(),
@@ -144,24 +144,57 @@ def list_public_services():
     return {"items": [dict(r) for r in rows]}
 
 
+@app.get("/api/v1/doctors")
+def list_public_doctors():
+    with db_session() as conn:
+        rows = conn.execute(
+            """
+            SELECT doctor_name, GROUP_CONCAT(DISTINCT specialty_ar) AS specialties_ar,
+                   GROUP_CONCAT(DISTINCT specialty_en) AS specialties_en,
+                   COUNT(*) AS service_count
+            FROM services
+            WHERE active = 1 AND TRIM(doctor_name) != ''
+            GROUP BY doctor_name
+            ORDER BY doctor_name ASC
+            """
+        ).fetchall()
+    return {"items": [dict(r) for r in rows]}
+
+
 @app.get("/api/v1/slots")
-def get_available_slots(target_date: str = Query(..., alias="date")):
+def get_available_slots(
+    target_date: str = Query(..., alias="date"),
+    doctor: Optional[str] = Query(default=None),
+    service_id: Optional[int] = Query(default=None),
+):
     if len(target_date) != 10:
         raise HTTPException(status_code=400, detail="Date must be YYYY-MM-DD")
+    resolved_doctor = (doctor or "").strip()
     with db_session() as conn:
-        booked_rows = conn.execute(
-            """
-            SELECT time_slot FROM appointments
-            WHERE appointment_date = ? AND status NOT IN ('cancelled')
-            """,
-            (target_date,),
-        ).fetchall()
+        if not resolved_doctor and service_id:
+            svc = conn.execute("SELECT doctor_name FROM services WHERE id = ?", (service_id,)).fetchone()
+            if svc:
+                resolved_doctor = (svc["doctor_name"] or "").strip()
+        if resolved_doctor:
+            booked_rows = conn.execute(
+                """
+                SELECT time_slot FROM appointments
+                WHERE appointment_date = ? AND LOWER(TRIM(doctor_name)) = LOWER(TRIM(?))
+                  AND status NOT IN ('cancelled')
+                """,
+                (target_date, resolved_doctor),
+            ).fetchall()
+        else:
+            booked_rows = conn.execute(
+                """
+                SELECT time_slot FROM appointments
+                WHERE appointment_date = ? AND status NOT IN ('cancelled')
+                """,
+                (target_date,),
+            ).fetchall()
     booked = {r["time_slot"] for r in booked_rows}
-    slots = [
-        {"time": t, "available": t not in booked}
-        for t in config.TIME_SLOTS
-    ]
-    return {"date": target_date, "slots": slots, "booked_count": len(booked)}
+    slots = [{"time": t, "available": t not in booked} for t in config.TIME_SLOTS]
+    return {"date": target_date, "doctor": resolved_doctor or None, "slots": slots, "booked_count": len(booked)}
 
 
 @app.post("/api/v1/appointments", status_code=status.HTTP_201_CREATED)
@@ -174,22 +207,24 @@ def create_appointment(payload: AppointmentCreate, request: Request):
         if not service:
             raise HTTPException(status_code=404, detail="Selected service not found or inactive")
 
+        doctor = payload.doctor_name.strip() if payload.doctor_name else (service["doctor_name"] or "").strip()
         conflict = conn.execute(
             """
             SELECT id, reference_code FROM appointments
-            WHERE appointment_date = ? AND time_slot = ? AND status NOT IN ('cancelled')
+            WHERE appointment_date = ? AND time_slot = ?
+              AND LOWER(TRIM(doctor_name)) = LOWER(TRIM(?))
+              AND status NOT IN ('cancelled')
             """,
-            (payload.appointment_date, payload.time_slot),
+            (payload.appointment_date, payload.time_slot, doctor),
         ).fetchone()
         if conflict:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="This time slot is already booked. Please select another time.",
+                detail="This doctor's time slot is already booked. Please select another time.",
             )
 
         ref = generate_reference_code(conn)
         ts = now_iso()
-        doctor = payload.doctor_name.strip() if payload.doctor_name else service["doctor_name"]
         cur = conn.execute(
             """
             INSERT INTO appointments (
@@ -442,13 +477,16 @@ def admin_update_appointment(appt_id: int, payload: AppointmentUpdate, admin: di
         new_slot = payload.time_slot or existing["time_slot"]
         new_status = payload.status or existing["status"]
 
-        if (new_date != existing["appointment_date"] or new_slot != existing["time_slot"]) and new_status != "cancelled":
+        new_doctor = payload.doctor_name if payload.doctor_name is not None else existing["doctor_name"]
+        if (new_date != existing["appointment_date"] or new_slot != existing["time_slot"] or new_doctor != existing["doctor_name"]) and new_status != "cancelled":
             conflict = conn.execute(
                 """
                 SELECT id FROM appointments
-                WHERE appointment_date = ? AND time_slot = ? AND id != ? AND status != 'cancelled'
+                WHERE appointment_date = ? AND time_slot = ?
+                  AND LOWER(TRIM(doctor_name)) = LOWER(TRIM(?))
+                  AND id != ? AND status != 'cancelled'
                 """,
-                (new_date, new_slot, appt_id),
+                (new_date, new_slot, new_doctor, appt_id),
             ).fetchone()
             if conflict:
                 raise HTTPException(status_code=409, detail="Target slot is already booked")

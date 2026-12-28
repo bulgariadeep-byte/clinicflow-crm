@@ -1,0 +1,16 @@
+services:
+  clinicflow-crm:
+    build: .
+    container_name: clinicflow-crm
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${CLINICFLOW_PORT:-8099}:8099"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8099/api/v1/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

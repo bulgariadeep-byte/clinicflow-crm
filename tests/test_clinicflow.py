@@ -148,5 +148,34 @@ class TestClinicFlowCRM(unittest.TestCase):
         self.assertGreater(len(al.json()["items"]), 0)
 
 
+    def test_06_per_doctor_independent_scheduling(self):
+        dr = self.client.get("/api/v1/doctors")
+        self.assertEqual(dr.status_code, 200)
+        self.assertGreaterEqual(len(dr.json()["items"]), 2)
+
+        r1 = self.client.post("/api/v1/appointments", json={
+            "patient_name": "Patient One", "phone": "+249911110001", "service_id": 1,
+            "appointment_date": "2027-03-10", "time_slot": "11:00", "urgency": "normal",
+        })
+        self.assertEqual(r1.status_code, 201, r1.text)
+
+        r2 = self.client.post("/api/v1/appointments", json={
+            "patient_name": "Patient Two", "phone": "+249911110002", "service_id": 2,
+            "appointment_date": "2027-03-10", "time_slot": "11:00", "urgency": "normal",
+        })
+        self.assertEqual(r2.status_code, 201, r2.text)
+
+        r3 = self.client.post("/api/v1/appointments", json={
+            "patient_name": "Patient Three", "phone": "+249911110003", "service_id": 1,
+            "appointment_date": "2027-03-10", "time_slot": "11:00", "urgency": "normal",
+        })
+        self.assertEqual(r3.status_code, 409, r3.text)
+
+        s1 = {s["time"]: s["available"] for s in self.client.get("/api/v1/slots?date=2027-03-10&service_id=1").json()["slots"]}
+        s3 = {s["time"]: s["available"] for s in self.client.get("/api/v1/slots?date=2027-03-10&service_id=3").json()["slots"]}
+        self.assertFalse(s1["11:00"])
+        self.assertTrue(s3["11:00"])
+        self.assertEqual(self.client.get("/api/v1/health").json()["version"], "2.0.0")
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
