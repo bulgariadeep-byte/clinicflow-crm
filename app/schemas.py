@@ -8,6 +8,11 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 TIME_RE = re.compile(r"^\d{2}:\d{2}$")
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=4, max_length=120)
+    new_password: str = Field(..., min_length=6, max_length=120)
+
+
 class LoginRequest(BaseModel):
     email: str = Field(..., min_length=3, max_length=120)
     password: str = Field(..., min_length=4, max_length=120)
@@ -64,6 +69,8 @@ class AppointmentUpdate(BaseModel):
     doctor_name: Optional[str] = Field(default=None, max_length=120)
     appointment_date: Optional[str] = None
     time_slot: Optional[str] = None
+    payment_status: Optional[Literal["unpaid", "pending", "paid", "refunded"]] = None
+    payment_ref: Optional[str] = Field(default=None, max_length=120)
 
 
 class LeadCreate(BaseModel):
@@ -124,3 +131,14 @@ class SettingsUpdate(BaseModel):
     working_hours_ar: Optional[str] = None
     working_hours_en: Optional[str] = None
     alert_webhook_url: Optional[str] = None
+    primary_color: Optional[str] = None
+    currency: Optional[str] = None
+    booking_slots: Optional[str] = None
+    payment_enabled: Optional[str] = None
+    payment_link: Optional[str] = None
+    payment_instructions_ar: Optional[str] = None
+    payment_instructions_en: Optional[str] = None
+    whatsapp_auto_enabled: Optional[str] = None
+    whatsapp_api_url: Optional[str] = None
+    whatsapp_api_token: Optional[str] = None
+    auto_reminder_hours: Optional[str] = None

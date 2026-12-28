@@ -13,11 +13,12 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import config
-from app.auth import create_access_token, require_admin, verify_password
+from app.auth import create_access_token, hash_password, require_admin, verify_password
 from app.db import db_session, init_db, log_audit, now_iso
 from app.notifications import dispatch_alert
 from app.schemas import (
     AppointmentCreate,
+    ChangePasswordRequest,
     AppointmentUpdate,
     LeadCreate,
     LeadUpdate,
@@ -46,6 +47,14 @@ def check_rate_limit(request: Request, bucket: str, limit: int = config.RATE_LIM
     q.append(now)
 
 
+def get_active_slots(settings: Dict[str, str]):
+    raw = (settings.get("booking_slots") or "").strip()
+    if not raw:
+        return list(config.TIME_SLOTS)
+    parsed = [x.strip() for x in raw.split(",") if len(x.strip()) == 5 and ":" in x.strip()]
+    return parsed if parsed else list(config.TIME_SLOTS)
+
+
 def get_settings_map(conn) -> Dict[str, str]:
     rows = conn.execute("SELECT key, value FROM settings").fetchall()
     return {r["key"]: r["value"] for r in rows}
@@ -67,7 +76,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="ClinicFlow CRM API",
-    version="2.0.0",
+    version="2.1.0",
     description="Commercial-grade bilingual medical landing, smart booking, and patient CRM platform.",
     lifespan=lifespan,
 )
@@ -118,7 +127,7 @@ def health_check():
     return {
         "status": "ok",
         "service": "clinicflow-crm",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "active_services": services,
         "total_appointments": appts,
         "timestamp": now_iso(),
@@ -129,12 +138,13 @@ def health_check():
 def get_public_clinic():
     with db_session() as conn:
         settings = get_settings_map(conn)
-        settings.pop("alert_webhook_url", None)
+        for secret_key in ("alert_webhook_url", "whatsapp_api_url", "whatsapp_api_token"):
+            settings.pop(secret_key, None)
         services = [
             dict(r)
             for r in conn.execute("SELECT * FROM services WHERE active = 1 ORDER BY id ASC").fetchall()
         ]
-    return {"clinic": settings, "services": services, "time_slots": config.TIME_SLOTS}
+    return {"clinic": settings, "services": services, "time_slots": get_active_slots(settings)}
 
 
 @app.get("/api/v1/services")
@@ -193,7 +203,9 @@ def get_available_slots(
                 (target_date,),
             ).fetchall()
     booked = {r["time_slot"] for r in booked_rows}
-    slots = [{"time": t, "available": t not in booked} for t in config.TIME_SLOTS]
+    with db_session() as conn2:
+        active_slots = get_active_slots(get_settings_map(conn2))
+    slots = [{"time": t, "available": t not in booked} for t in active_slots]
     return {"date": target_date, "doctor": resolved_doctor or None, "slots": slots, "booked_count": len(booked)}
 
 
@@ -271,6 +283,8 @@ def create_appointment(payload: AppointmentCreate, request: Request):
         content=f"{payload.patient_name} - {service['name_ar']} on {payload.appointment_date} at {payload.time_slot}",
         metadata={"reference_code": ref, "phone": payload.phone, "urgency": payload.urgency},
         webhook_url=settings.get("alert_webhook_url", ""),
+        whatsapp_api_url=settings.get("whatsapp_api_url", "") if settings.get("whatsapp_auto_enabled") == "true" else "",
+        whatsapp_api_token=settings.get("whatsapp_api_token", ""),
     )
     return {"appointment": dict(row), "message": "Appointment created successfully"}
 
@@ -328,6 +342,8 @@ def create_lead(payload: LeadCreate, request: Request):
         content=f"{payload.full_name} ({payload.phone}) — priority: {payload.priority}",
         metadata={"lead_id": lead_id, "priority": payload.priority, "phone": payload.phone},
         webhook_url=settings.get("alert_webhook_url", ""),
+        whatsapp_api_url=settings.get("whatsapp_api_url", "") if settings.get("whatsapp_auto_enabled") == "true" else "",
+        whatsapp_api_token=settings.get("whatsapp_api_token", ""),
     )
     return {"lead": dict(row), "message": "Inquiry received successfully"}
 
@@ -365,6 +381,17 @@ def login(payload: LoginRequest, response: Response):
 def logout(response: Response):
     response.delete_cookie("cf_token")
     return {"status": "ok"}
+
+
+@app.post("/api/v1/auth/change-password")
+def change_password(payload: ChangePasswordRequest, admin: dict = Depends(require_admin)):
+    with db_session() as conn:
+        user = conn.execute("SELECT id, password_hash FROM users WHERE id = ?", (admin["sub"],)).fetchone()
+        if not user or not verify_password(payload.current_password, user["password_hash"]):
+            raise HTTPException(status_code=400, detail="Current password is incorrect")
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(payload.new_password), admin["sub"]))
+        log_audit(conn, admin["email"], "change_password", "user", str(admin["sub"]), "Admin updated password")
+    return {"status": "ok", "message": "Password updated successfully"}
 
 
 @app.get("/api/v1/auth/me")
@@ -491,10 +518,13 @@ def admin_update_appointment(appt_id: int, payload: AppointmentUpdate, admin: di
             if conflict:
                 raise HTTPException(status_code=409, detail="Target slot is already booked")
 
+        new_payment_status = payload.payment_status or existing["payment_status"]
+        new_payment_ref = payload.payment_ref if payload.payment_ref is not None else existing["payment_ref"]
         conn.execute(
             """
             UPDATE appointments
-            SET status = ?, notes = ?, doctor_name = ?, appointment_date = ?, time_slot = ?, updated_at = ?
+            SET status = ?, notes = ?, doctor_name = ?, appointment_date = ?, time_slot = ?,
+                payment_status = ?, payment_ref = ?, updated_at = ?
             WHERE id = ?
             """,
             (
@@ -503,6 +533,8 @@ def admin_update_appointment(appt_id: int, payload: AppointmentUpdate, admin: di
                 payload.doctor_name if payload.doctor_name is not None else existing["doctor_name"],
                 new_date,
                 new_slot,
+                new_payment_status,
+                new_payment_ref,
                 now_iso(),
                 appt_id,
             ),
@@ -690,5 +722,7 @@ def admin_test_notification(admin: dict = Depends(require_admin)):
         content="Notification pipeline is active and verified.",
         metadata={"triggered_by": admin["email"]},
         webhook_url=settings.get("alert_webhook_url", ""),
+        whatsapp_api_url=settings.get("whatsapp_api_url", "") if settings.get("whatsapp_auto_enabled") == "true" else "",
+        whatsapp_api_token=settings.get("whatsapp_api_token", ""),
     )
     return {"status": "dispatched", "record": record}

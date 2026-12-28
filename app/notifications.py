@@ -43,7 +43,7 @@ def _trigger_smart_notify(event_type: str, title: str, content: str, metadata: D
         return {"phone_notified": False, "phone_error": str(exc)}
 
 
-def dispatch_alert(event_type: str, title: str, content: str, metadata: Dict[str, Any], webhook_url: str = "") -> Dict[str, Any]:
+def dispatch_alert(event_type: str, title: str, content: str, metadata: Dict[str, Any], webhook_url: str = "", whatsapp_api_url: str = "", whatsapp_api_token: str = "") -> Dict[str, Any]:
     """Persist alert to local JSONL log, fire phone smart_notify, and optionally POST to webhook."""
     target_url = (webhook_url or ALERT_WEBHOOK_URL or "").strip()
     record: Dict[str, Any] = {
@@ -68,6 +68,16 @@ def dispatch_alert(event_type: str, title: str, content: str, metadata: Dict[str
                 record["webhook_status"] = resp.status_code
         except Exception as exc:
             record["webhook_error"] = str(exc)
+
+    if whatsapp_api_url and (whatsapp_api_url.startswith("http://") or whatsapp_api_url.startswith("https://")):
+        try:
+            wa_headers = {"Authorization": f"Bearer {whatsapp_api_token}"} if whatsapp_api_token else {}
+            with httpx.Client(timeout=4.0) as client:
+                wresp = client.post(whatsapp_api_url, json={"to": metadata.get("phone", ""), "title": title, "text": content, "event_type": event_type}, headers=wa_headers)
+                record["whatsapp_delivered"] = 200 <= wresp.status_code < 300
+                record["whatsapp_status"] = wresp.status_code
+        except Exception as exc:
+            record["whatsapp_error"] = str(exc)
 
     ALERTS_LOG.parent.mkdir(parents=True, exist_ok=True)
     with open(ALERTS_LOG, "a", encoding="utf-8") as fh:

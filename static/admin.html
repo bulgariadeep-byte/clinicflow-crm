@@ -151,7 +151,7 @@
       </div>
 
       <div id="panel-settings" class="panel card">
-        <h3 style="margin-bottom:12px;">إعدادات العيادة وربط التنبيهات (Webhook)</h3>
+        <h3 style="margin-bottom:12px;">إعدادات العيادة والتخصيص الذاتي (بدون تعديل كود)</h3>
         <form id="settingsForm" class="grid-2">
           <div class="field"><label>اسم العيادة (عربي)</label><input id="set_clinic_name_ar" /></div>
           <div class="field"><label>Clinic Name (EN)</label><input id="set_clinic_name_en" /></div>
@@ -159,11 +159,28 @@
           <div class="field"><label>واتساب (أرقام فقط)</label><input id="set_whatsapp" /></div>
           <div class="field"><label>ساعات العمل (عربي)</label><input id="set_working_hours_ar" /></div>
           <div class="field"><label>Working Hours (EN)</label><input id="set_working_hours_en" /></div>
-          <div class="field" style="grid-column:1/-1;"><label>Webhook URL للتنبيهات الفورية</label><input id="set_alert_webhook_url" placeholder="https://..." /></div>
+          <div class="field"><label>اللون الأساسي للعلامة التجارية</label><input id="set_primary_color" type="color" style="height:40px; padding:3px;" /></div>
+          <div class="field"><label>العملة الافتراضية</label><input id="set_currency" placeholder="USD / SDG / SAR / AED" /></div>
+          <div class="field" style="grid-column:1/-1;"><label>أوقات الحجز المتاحة (مفصولة بفاصلة HH:MM)</label><input id="set_booking_slots" dir="ltr" placeholder="09:00,09:30,10:00,..." /></div>
+          <div class="field"><label>تفعيل تعليمات/رابط الدفع</label><select id="set_payment_enabled"><option value="false">معطّل</option><option value="true">مفعّل</option></select></div>
+          <div class="field"><label>رابط الدفع الإلكتروني (اختياري)</label><input id="set_payment_link" dir="ltr" placeholder="https://..." /></div>
+          <div class="field"><label>تعليمات الدفع (عربي)</label><input id="set_payment_instructions_ar" /></div>
+          <div class="field"><label>Payment Instructions (EN)</label><input id="set_payment_instructions_en" /></div>
+          <div class="field"><label>إرسال WhatsApp API التلقائي</label><select id="set_whatsapp_auto_enabled"><option value="false">معطّل (رابط يدوي)</option><option value="true">مفعّل (API/Webhook)</option></select></div>
+          <div class="field"><label>WhatsApp API URL</label><input id="set_whatsapp_api_url" dir="ltr" placeholder="https://..." /></div>
+          <div class="field"><label>WhatsApp API Token</label><input id="set_whatsapp_api_token" type="password" dir="ltr" placeholder="Bearer token" /></div>
+          <div class="field"><label>Webhook URL للتنبيهات الفورية</label><input id="set_alert_webhook_url" dir="ltr" placeholder="https://..." /></div>
           <div style="display:flex; gap:10px; grid-column:1/-1;">
             <button class="btn btn-primary" type="submit">حفظ الإعدادات</button>
             <button class="btn btn-outline" id="testAlertBtn" type="button">إرسال تنبيه تجريبي</button>
           </div>
+        </form>
+        <hr style="margin:22px 0; border:none; border-top:1px solid var(--border);" />
+        <h3 style="margin-bottom:10px;">تغيير كلمة مرور المدير</h3>
+        <form id="changePassForm" class="grid-2">
+          <div class="field"><label>كلمة المرور الحالية</label><input id="curPass" type="password" required /></div>
+          <div class="field"><label>كلمة المرور الجديدة (6 أحرف+)</label><input id="newPass" type="password" minlength="6" required /></div>
+          <div><button class="btn btn-outline" type="submit">تحديث كلمة المرور</button></div>
         </form>
       </div>
 
@@ -362,7 +379,7 @@
     async function loadSettings() {
       const res = await api(`${API_BASE}/api/v1/admin/settings`);
       const s = (await res.json()).settings;
-      ["clinic_name_ar","clinic_name_en","phone","whatsapp","working_hours_ar","working_hours_en","alert_webhook_url"].forEach(k => {
+      ["clinic_name_ar","clinic_name_en","phone","whatsapp","working_hours_ar","working_hours_en","primary_color","currency","booking_slots","payment_enabled","payment_link","payment_instructions_ar","payment_instructions_en","whatsapp_auto_enabled","whatsapp_api_url","whatsapp_api_token","alert_webhook_url"].forEach(k => {
         const el = document.getElementById(`set_${k}`);
         if (el) el.value = s[k] || "";
       });
@@ -419,7 +436,7 @@
     document.getElementById("settingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const body = {};
-      ["clinic_name_ar","clinic_name_en","phone","whatsapp","working_hours_ar","working_hours_en","alert_webhook_url"].forEach(k => {
+      ["clinic_name_ar","clinic_name_en","phone","whatsapp","working_hours_ar","working_hours_en","primary_color","currency","booking_slots","payment_enabled","payment_link","payment_instructions_ar","payment_instructions_en","whatsapp_auto_enabled","whatsapp_api_url","whatsapp_api_token","alert_webhook_url"].forEach(k => {
         body[k] = document.getElementById(`set_${k}`).value.trim();
       });
       await api(`${API_BASE}/api/v1/admin/settings`, { method: "PUT", body: JSON.stringify(body) });
@@ -439,6 +456,21 @@
       a.download = "clinicflow_appointments.csv";
       a.click();
     };
+
+    document.getElementById("changePassForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await api(`${API_BASE}/api/v1/auth/change-password`, {
+        method: "POST",
+        body: JSON.stringify({
+          current_password: document.getElementById("curPass").value,
+          new_password: document.getElementById("newPass").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) { toast(data.detail || "تعذر التحديث"); return; }
+      e.target.reset();
+      toast("تم تحديث كلمة المرور بنجاح");
+    });
 
     if (token) {
       api(`${API_BASE}/api/v1/auth/me`).then(() => showApp()).catch(() => {});

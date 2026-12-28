@@ -362,6 +362,10 @@
 
     function renderClinic() {
       const c = clinicData.clinic || {};
+      if (c.primary_color && /^#[0-9a-fA-F]{6}$/.test(c.primary_color)) {
+        document.documentElement.style.setProperty("--teal", c.primary_color);
+        document.documentElement.style.setProperty("--teal-dark", c.primary_color);
+      }
       const name = lang === "ar" ? (c.clinic_name_ar || "ClinicFlow") : (c.clinic_name_en || "ClinicFlow");
       const tagline = lang === "ar" ? (c.tagline_ar || "") : (c.tagline_en || "");
       const hours = lang === "ar" ? (c.working_hours_ar || "") : (c.working_hours_en || "");
@@ -487,10 +491,13 @@
       document.getElementById("bookingAlert").className = "alert";
       document.getElementById("modalRef").textContent = appt.reference_code;
       const sName = lang === "ar" ? appt.service_name_ar : appt.service_name_en;
+      const payEnabled = clinicData.clinic.payment_enabled === "true";
+      const payNote = payEnabled ? (lang === "ar" ? (clinicData.clinic.payment_instructions_ar || "") : (clinicData.clinic.payment_instructions_en || "")) : "";
+      const payLink = (payEnabled && clinicData.clinic.payment_link) ? `<div style="margin-top:8px;"><a href="${clinicData.clinic.payment_link}" target="_blank" style="color:var(--teal); font-weight:700;">${lang === "ar" ? "الدفع الإلكتروني الآن ←" : "Pay Online Now →"}</a></div>` : "";
       document.getElementById("modalDetails").innerHTML =
         `<div><strong>${appt.patient_name}</strong> · ${appt.phone}</div>
          <div>${sName} ($${appt.price_snapshot})</div>
-         <div>${appt.appointment_date} @ ${appt.time_slot}</div>`;
+         <div>${appt.appointment_date} @ ${appt.time_slot}</div>${payNote ? `<div style="margin-top:8px; padding:8px; background:#f8fafc; border-radius:8px; font-size:0.84rem;">${payNote}${payLink}</div>` : ""}`;
       const wa = (clinicData.clinic.whatsapp || "").replace(/\D/g, "");
       const waText = encodeURIComponent(`Hello, confirming booking ${appt.reference_code} for ${appt.patient_name} on ${appt.appointment_date} at ${appt.time_slot}.`);
       document.getElementById("modalWhatsapp").href = `https://wa.me/${wa}?text=${waText}`;

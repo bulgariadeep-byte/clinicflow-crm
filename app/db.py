@@ -119,6 +119,14 @@ def init_db(db_path=None, seed_demo: bool = True) -> None:
             """
         )
 
+
+        # v2.1 safe schema migration for payment tracking
+        existing_cols = {r["name"] for r in conn.execute("PRAGMA table_info(appointments)").fetchall()}
+        if "payment_status" not in existing_cols:
+            conn.execute("ALTER TABLE appointments ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'unpaid'")
+        if "payment_ref" not in existing_cols:
+            conn.execute("ALTER TABLE appointments ADD COLUMN payment_ref TEXT DEFAULT ''")
+
         # Ensure default admin user
         existing_admin = conn.execute("SELECT id FROM users WHERE email = ?", (config.ADMIN_DEFAULT_EMAIL,)).fetchone()
         if not existing_admin:
@@ -145,7 +153,18 @@ def init_db(db_path=None, seed_demo: bool = True) -> None:
             "address_en": "Port Sudan — Airport District, Elite Medical Tower, 3rd Floor",
             "working_hours_ar": "السبت - الخميس: 09:00 صباحاً - 08:30 مساءً",
             "working_hours_en": "Sat - Thu: 09:00 AM - 08:30 PM",
-            "alert_webhook_url": config.ALERT_WEBHOOK_URL,
+                        "alert_webhook_url": config.ALERT_WEBHOOK_URL,
+            "primary_color": "#0f766e",
+            "currency": "USD",
+            "booking_slots": ",".join(config.TIME_SLOTS),
+            "payment_enabled": "false",
+            "payment_link": "",
+            "payment_instructions_ar": "يمكنك الدفع في العيادة أو عبر التحويل البنكي / رابط الدفع قبل الموعد.",
+            "payment_instructions_en": "Pay at the clinic or via bank transfer / payment link before your visit.",
+            "whatsapp_auto_enabled": "false",
+            "whatsapp_api_url": "",
+            "whatsapp_api_token": "",
+            "auto_reminder_hours": "24",
         }
         for k, v in default_settings.items():
             conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, v))

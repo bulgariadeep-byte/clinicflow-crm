@@ -175,7 +175,53 @@ class TestClinicFlowCRM(unittest.TestCase):
         s3 = {s["time"]: s["available"] for s in self.client.get("/api/v1/slots?date=2027-03-10&service_id=3").json()["slots"]}
         self.assertFalse(s1["11:00"])
         self.assertTrue(s3["11:00"])
-        self.assertEqual(self.client.get("/api/v1/health").json()["version"], "2.0.0")
+        self.assertEqual(self.client.get("/api/v1/health").json()["version"], "2.1.0")
+
+    def test_07_self_configurable_v21(self):
+        token = self._login()
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # Update branding, custom slots, payment, and private WhatsApp API token
+        r = self.client.put("/api/v1/admin/settings", headers=headers, json={
+            "primary_color": "#1d4ed8",
+            "booking_slots": "08:00,08:30,09:00",
+            "payment_enabled": "true",
+            "payment_link": "https://pay.example.com/clinic",
+            "whatsapp_auto_enabled": "true",
+            "whatsapp_api_url": "https://wa.example.com/send",
+            "whatsapp_api_token": "super-secret-wa-token",
+        })
+        self.assertEqual(r.status_code, 200)
+
+        # Public endpoint must reflect branding & custom slots, but NEVER leak secret tokens!
+        pub = self.client.get("/api/v1/clinic/public").json()
+        self.assertEqual(pub["clinic"]["primary_color"], "#1d4ed8")
+        self.assertEqual(pub["clinic"]["payment_enabled"], "true")
+        self.assertEqual(pub["time_slots"], ["08:00", "08:30", "09:00"])
+        self.assertNotIn("whatsapp_api_token", pub["clinic"])
+        self.assertNotIn("whatsapp_api_url", pub["clinic"])
+        self.assertNotIn("alert_webhook_url", pub["clinic"])
+
+        # Payment status tracking on appointment PATCH
+        appts = self.client.get("/api/v1/admin/appointments", headers=headers).json()["items"]
+        aid = appts[0]["id"]
+        pu = self.client.patch(f"/api/v1/admin/appointments/{aid}", headers=headers, json={"payment_status": "paid", "payment_ref": "TX-991"})
+        self.assertEqual(pu.status_code, 200)
+        self.assertEqual(pu.json()["appointment"]["payment_status"], "paid")
+        self.assertEqual(pu.json()["appointment"]["payment_ref"], "TX-991")
+
+        # Self-service password change roundtrip
+        cp = self.client.post("/api/v1/auth/change-password", headers=headers, json={
+            "current_password": config.ADMIN_DEFAULT_PASSWORD,
+            "new_password": "NewStrongPassword@2026",
+        })
+        self.assertEqual(cp.status_code, 200)
+        # Restore original password for test stability
+        self.client.post("/api/v1/auth/change-password", headers=headers, json={
+            "current_password": "NewStrongPassword@2026",
+            "new_password": config.ADMIN_DEFAULT_PASSWORD,
+        })
+        self.assertEqual(self.client.get("/api/v1/health").json()["version"], "2.1.0")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
