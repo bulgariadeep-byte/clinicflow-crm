@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClinicFlow — Smart Medical Booking</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f4f7f9;
+      --surface: #ffffff;
+      --navy: #0f172a;
+      --teal: #0f766e;
+      --teal-dark: #115e59;
+      --teal-soft: #ccfbf1;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --success: #059669;
+      --radius: 16px;
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Cairo", "Inter", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    html[lang="en"] body { font-family: "Inter", "Cairo", system-ui, sans-serif; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.92); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav { display: flex; align-items: center; justify-content: space-between; height: 72px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--navy); font-size: 1.2rem; text-decoration: none; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, var(--teal), #0ea5a4);
+      display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 1.1rem;
+    }
+    .nav-links { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .nav-links a { color: var(--text); text-decoration: none; font-weight: 600; font-size: 0.94rem; }
+    .nav-links a:hover { color: var(--teal); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border: none; cursor: pointer; font-family: inherit; font-weight: 700;
+      padding: 11px 20px; border-radius: 12px; font-size: 0.95rem; transition: 0.2s;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--teal); color: #fff; }
+    .btn-primary:hover { background: var(--teal-dark); transform: translateY(-1px); }
+    .btn-outline { background: transparent; color: var(--navy); border: 1.5px solid var(--border); }
+    .btn-outline:hover { border-color: var(--teal); color: var(--teal); }
+    .btn-sm { padding: 7px 14px; font-size: 0.86rem; border-radius: 10px; }
+
+    .hero {
+      padding: 56px 0 42px;
+      background: radial-gradient(circle at top right, #e6fffa 0%, var(--bg) 55%);
+    }
+    .hero-grid { display: grid; grid-template-columns: 1.2fr 0.95fr; gap: 36px; align-items: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--teal-soft); color: var(--teal-dark);
+      padding: 6px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 700; margin-bottom: 18px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+    h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.2; color: var(--navy); margin-bottom: 16px; font-weight: 800; }
+    .hero p { color: var(--muted); font-size: 1.08rem; margin-bottom: 24px; max-width: 560px; }
+    .hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 28px; }
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 520px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .stat strong { display: block; font-size: 1.35rem; color: var(--navy); }
+    .stat span { font-size: 0.82rem; color: var(--muted); }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow);
+    }
+    .section { padding: 48px 0; }
+    .section-head { margin-bottom: 24px; display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 12px; }
+    .section-head h2 { font-size: 1.7rem; color: var(--navy); }
+    .section-head p { color: var(--muted); font-size: 0.96rem; }
+
+    .services-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+    .svc-card {
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius);
+      padding: 20px; cursor: pointer; transition: 0.2s; display: flex; flex-direction: column; gap: 10px;
+    }
+    .svc-card:hover, .svc-card.selected { border-color: var(--teal); box-shadow: 0 10px 24px rgba(15, 118, 110, 0.12); }
+    .svc-tag { font-size: 0.78rem; font-weight: 700; color: var(--teal-dark); background: var(--teal-soft); padding: 3px 10px; border-radius: 999px; align-self: flex-start; }
+    .svc-card h3 { font-size: 1.08rem; color: var(--navy); }
+    .svc-card p { font-size: 0.89rem; color: var(--muted); flex: 1; }
+    .svc-meta { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 0.9rem; }
+    .svc-price { font-weight: 800; color: var(--teal); font-size: 1.1rem; }
+
+    .booking-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 24px; align-items: start; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .field label { font-weight: 700; font-size: 0.88rem; color: var(--navy); }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 11px 13px; border: 1.5px solid var(--border); border-radius: 11px;
+      font-family: inherit; font-size: 0.95rem; background: #fff; color: var(--text); outline: none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--teal); }
+    .slots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin-top: 8px; }
+    .slot-btn {
+      padding: 8px 6px; border-radius: 9px; border: 1.5px solid var(--border);
+      background: #fff; font-family: inherit; font-weight: 700; font-size: 0.86rem; cursor: pointer;
+    }
+    .slot-btn:hover:not(:disabled) { border-color: var(--teal); color: var(--teal); }
+    .slot-btn.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+    .slot-btn:disabled { background: #f1f5f9; color: #94a3b8; cursor: not-allowed; text-decoration: line-through; }
+
+    .alert { padding: 12px 15px; border-radius: 11px; font-size: 0.92rem; font-weight: 600; margin-bottom: 14px; display: none; }
+    .alert.show { display: block; }
+    .alert-error { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
+    .alert-success { background: #ecfdf5; color: var(--success); border: 1px solid #a7f3d0; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: #fff; border-radius: 20px; max-width: 480px; width: 100%; padding: 28px; box-shadow: 0 24px 60px rgba(0,0,0,0.22); }
+    .ref-box {
+      background: #f0fdfa; border: 2px dashed var(--teal); border-radius: 12px;
+      padding: 14px; text-align: center; margin: 16px 0;
+    }
+    .ref-box strong { font-size: 1.7rem; letter-spacing: 2px; color: var(--teal-dark); }
+
+    footer { background: var(--navy); color: #cbd5e1; padding: 36px 0; margin-top: 40px; font-size: 0.9rem; }
+    .footer-grid { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+
+    @media (max-width: 860px) {
+      .hero-grid, .booking-grid, .form-grid { grid-template-columns: 1fr; }
+      .nav-links .hide-mobile { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a href="./" class="brand">
+        <span class="brand-mark">+</span>
+        <span id="brandName">ClinicFlow Medical</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#services" class="hide-mobile" data-i18n="nav_services">الخدمات</a>
+        <a href="#booking" class="hide-mobile" data-i18n="nav_booking">احجز الآن</a>
+        <a href="#lookup" class="hide-mobile" data-i18n="nav_lookup">تتبع الحجز</a>
+        <button class="btn btn-outline btn-sm" id="langToggle" type="button">EN</button>
+        <a href="admin" class="btn btn-primary btn-sm" data-i18n="nav_admin">لوحة العيادة</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="pill"><span class="dot"></span><span id="hoursPill">متاح للحجز الإلكتروني الفوري</span></div>
+        <h1 id="heroTitle">مركز النخبة الطبي التخصصي</h1>
+        <p id="heroTagline">رعاية طبية دقيقة بحجز فوري ومتابعة رقمية ذكية على مدار الساعة.</p>
+        <div class="hero-actions">
+          <a href="#booking" class="btn btn-primary" data-i18n="cta_book">احجز موعدك خلال 30 ثانية</a>
+          <a href="#callback" class="btn btn-outline" data-i18n="cta_callback">اطلب اتصالاً سريعاً</a>
+        </div>
+        <div class="stats-row">
+          <div class="stat"><strong>&lt; 2m</strong><span data-i18n="stat_reply">سرعة تأكيد الطلب</span></div>
+          <div class="stat"><strong id="serviceCountStat">6</strong><span data-i18n="stat_services">خدمة تخصصية</span></div>
+          <div class="stat"><strong>24/7</strong><span data-i18n="stat_online">حجز وتتبع مباشر</span></div>
+        </div>
+      </div>
+
+      <div class="card" id="lookup">
+        <h3 style="margin-bottom:8px; color:var(--navy)" data-i18n="lookup_title">تتبع حالة موعدك</h3>
+        <p style="font-size:0.88rem; color:var(--muted); margin-bottom:14px;" data-i18n="lookup_sub">أدخل رمز الحجز مثل CF-10421 لعرض التفاصيل والحالة فوراً.</p>
+        <form id="lookupForm" style="display:flex; gap:8px; margin-bottom:12px;">
+          <input id="lookupInput" type="text" placeholder="CF-10421" required style="flex:1; padding:10px 12px; border:1.5px solid var(--border); border-radius:10px; font-family:inherit;" />
+          <button class="btn btn-primary btn-sm" type="submit" data-i18n="lookup_btn">بحث</button>
+        </form>
+        <div id="lookupResult" style="font-size:0.9rem;"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="services">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <h2 data-i18n="services_title">التخصصات والخدمات الطبية</h2>
+          <p data-i18n="services_sub">اختر الخدمة لتنتقل مباشرة إلى نموذج الحجز مع السعر والمدة المحددة.</p>
+        </div>
+      </div>
+      <div class="services-grid" id="servicesGrid"></div>
+    </div>
+  </section>
+
+  <section class="section" id="booking" style="background:#edf2f7;">
+    <div class="container booking-grid">
+      <div class="card">
+        <h2 style="margin-bottom:6px; color:var(--navy)" data-i18n="booking_title">نموذج الحجز الذكي</h2>
+        <p style="font-size:0.9rem; color:var(--muted); margin-bottom:18px;" data-i18n="booking_sub">المواعيد المحجوزة مسبقاً تُقفل تلقائياً لمنع التعارض.</p>
+        <div id="bookingAlert" class="alert"></div>
+        <form id="bookingForm">
+          <div class="field">
+            <label data-i18n="lbl_service">الخدمة المطلوبة</label>
+            <select id="serviceSelect" required></select>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label data-i18n="lbl_date">التاريخ</label>
+              <input id="dateInput" type="date" required />
+            </div>
+            <div class="field">
+              <label data-i18n="lbl_urgency">درجة الأولوية</label>
+              <select id="urgencySelect">
+                <option value="normal" data-i18n="urg_normal">عادي</option>
+                <option value="priority" data-i18n="urg_priority">أولوية</option>
+                <option value="urgent" data-i18n="urg_urgent">عاجل</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label data-i18n="lbl_slot">الوقت المتاح</label>
+            <div class="slots-grid" id="slotsGrid"></div>
+            <input type="hidden" id="selectedSlot" required />
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label data-i18n="lbl_name">الاسم الكامل</label>
+              <input id="patientName" type="text" required placeholder="محمد أحمد" />
+            </div>
+            <div class="field">
+              <label data-i18n="lbl_phone">رقم الهاتف / واتساب</label>
+              <input id="patientPhone" type="tel" required placeholder="+249912345678" />
+            </div>
+          </div>
+          <div class="field">
+            <label data-i18n="lbl_notes">ملاحظات طبية (اختياري)</label>
+            <textarea id="patientNotes" rows="2" placeholder="..."></textarea>
+          </div>
+          <button class="btn btn-primary" type="submit" style="width:100%;" data-i18n="btn_confirm_booking">تأكيد الحجز وإصدار الرمز المرجعي</button>
+        </form>
+      </div>
+
+      <div class="card" id="callback">
+        <h3 style="margin-bottom:6px; color:var(--navy)" data-i18n="cb_title">استشارة سريعة / طلب اتصال</h3>
+        <p style="font-size:0.88rem; color:var(--muted); margin-bottom:16px;" data-i18n="cb_sub">اترك رقمك وسيعاود فريق الاستقبال التواصل معك فوراً.</p>
+        <div id="leadAlert" class="alert"></div>
+        <form id="leadForm">
+          <div class="field">
+            <label data-i18n="lbl_name">الاسم الكامل</label>
+            <input id="leadName" type="text" required />
+          </div>
+          <div class="field">
+            <label data-i18n="lbl_phone">رقم الهاتف</label>
+            <input id="leadPhone" type="tel" required placeholder="+2499..." />
+          </div>
+          <div class="field">
+            <label data-i18n="lbl_topic">الموضوع</label>
+            <input id="leadTopic" type="text" required placeholder="الأسعار / التأمين / استفسار عام" />
+          </div>
+          <div class="field">
+            <label data-i18n="lbl_msg">رسالتك</label>
+            <textarea id="leadMsg" rows="3"></textarea>
+          </div>
+          <button class="btn btn-outline" type="submit" style="width:100%;" data-i18n="cb_btn">إرسال الطلب</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container footer-grid">
+      <div>
+        <strong id="footerName" style="color:#fff;">ClinicFlow Medical</strong>
+        <div id="footerAddr" style="margin-top:6px;"></div>
+      </div>
+      <div>
+        <div id="footerPhone"></div>
+        <div id="footerHours" style="margin-top:4px;"></div>
+      </div>
+    </div>
+  </footer>
+
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal">
+      <h3 style="color:var(--navy); margin-bottom:6px;" data-i18n="mod_title">تم تسجيل حجزك بنجاح</h3>
+      <p style="color:var(--muted); font-size:0.9rem;" data-i18n="mod_sub">احتفظ بالرمز المرجعي لتتبع حالة الموعد أو تعديله.</p>
+      <div class="ref-box"><strong id="modalRef">CF-00000</strong></div>
+      <div id="modalDetails" style="font-size:0.92rem; margin-bottom:18px;"></div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a id="modalWhatsapp" target="_blank" class="btn btn-primary" style="flex:1;" data-i18n="mod_wa">تأكيد عبر واتساب</a>
+        <button id="closeModalBtn" class="btn btn-outline" type="button" data-i18n="mod_close">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const I18N = {
+      ar: {
+        nav_services: "الخدمات", nav_booking: "احجز الآن", nav_lookup: "تتبع الحجز", nav_admin: "لوحة العيادة",
+        cta_book: "احجز موعدك خلال 30 ثانية", cta_callback: "اطلب اتصالاً سريعاً",
+        stat_reply: "سرعة تأكيد الطلب", stat_services: "خدمة تخصصية", stat_online: "حجز وتتبع مباشر",
+        lookup_title: "تتبع حالة موعدك", lookup_sub: "أدخل رمز الحجز مثل CF-10421 لعرض التفاصيل والحالة فوراً.", lookup_btn: "بحث",
+        services_title: "التخصصات والخدمات الطبية", services_sub: "اختر الخدمة لتنتقل مباشرة إلى نموذج الحجز مع السعر والمدة المحددة.",
+        booking_title: "نموذج الحجز الذكي", booking_sub: "المواعيد المحجوزة مسبقاً تُقفل تلقائياً لمنع التعارض.",
+        lbl_service: "الخدمة المطلوبة", lbl_date: "التاريخ", lbl_urgency: "درجة الأولوية",
+        urg_normal: "عادي", urg_priority: "أولوية", urg_urgent: "عاجل",
+        lbl_slot: "الوقت المتاح", lbl_name: "الاسم الكامل", lbl_phone: "رقم الهاتف / واتساب", lbl_notes: "ملاحظات طبية (اختياري)",
+        btn_confirm_booking: "تأكيد الحجز وإصدار الرمز المرجعي",
+        cb_title: "استشارة سريعة / طلب اتصال", cb_sub: "اترك رقمك وسيعاود فريق الاستقبال التواصل معك فوراً.",
+        lbl_topic: "الموضوع", lbl_msg: "رسالتك", cb_btn: "إرسال الطلب",
+        mod_title: "تم تسجيل حجزك بنجاح", mod_sub: "احتفظ بالرمز المرجعي لتتبع حالة الموعد أو تعديله.",
+        mod_wa: "تأكيد عبر واتساب", mod_close: "إغلاق",
+        min: "دقيقة", select_slot_err: "يرجى اختيار وقت متاح أولاً.",
+      },
+      en: {
+        nav_services: "Services", nav_booking: "Book Now", nav_lookup: "Track Booking", nav_admin: "Clinic CRM",
+        cta_book: "Book in 30 Seconds", cta_callback: "Request Callback",
+        stat_reply: "Avg Confirmation", stat_services: "Specialties", stat_online: "Online Tracking",
+        lookup_title: "Track Your Appointment", lookup_sub: "Enter your reference code (e.g., CF-10421) to check status.", lookup_btn: "Lookup",
+        services_title: "Clinical Specialties & Services", services_sub: "Click any service to jump directly into the smart booking form.",
+        booking_title: "Smart Appointment Booking", booking_sub: "Taken time slots lock automatically to prevent double-booking.",
+        lbl_service: "Service", lbl_date: "Date", lbl_urgency: "Urgency",
+        urg_normal: "Normal", urg_priority: "Priority", urg_urgent: "Urgent",
+        lbl_slot: "Available Time Slot", lbl_name: "Full Name", lbl_phone: "Phone / WhatsApp", lbl_notes: "Notes (Optional)",
+        btn_confirm_booking: "Confirm Booking & Get Reference Code",
+        cb_title: "Quick Inquiry / Callback", cb_sub: "Leave your number and our reception team will reach out quickly.",
+        lbl_topic: "Topic", lbl_msg: "Message", cb_btn: "Send Inquiry",
+        mod_title: "Booking Confirmed", mod_sub: "Save this reference code to track or update your visit.",
+        mod_wa: "Confirm on WhatsApp", mod_close: "Close",
+        min: "min", select_slot_err: "Please select an available time slot first.",
+      }
+    };
+
+    const API_BASE = location.pathname.startsWith("/clinicflow") ? "/clinicflow" : "";
+    let lang = "ar";
+    let clinicData = { clinic: {}, services: [] };
+
+    function setAlert(id, msg, type) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.className = `alert show alert-${type}`;
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      document.getElementById("langToggle").textContent = lang === "ar" ? "EN" : "AR";
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (I18N[lang][key]) el.textContent = I18N[lang][key];
+      });
+      renderClinic();
+    }
+
+    function renderClinic() {
+      const c = clinicData.clinic || {};
+      const name = lang === "ar" ? (c.clinic_name_ar || "ClinicFlow") : (c.clinic_name_en || "ClinicFlow");
+      const tagline = lang === "ar" ? (c.tagline_ar || "") : (c.tagline_en || "");
+      const hours = lang === "ar" ? (c.working_hours_ar || "") : (c.working_hours_en || "");
+      const addr = lang === "ar" ? (c.address_ar || "") : (c.address_en || "");
+      document.getElementById("brandName").textContent = name;
+      document.getElementById("heroTitle").textContent = name;
+      document.getElementById("heroTagline").textContent = tagline;
+      document.getElementById("hoursPill").textContent = hours;
+      document.getElementById("footerName").textContent = name;
+      document.getElementById("footerAddr").textContent = addr;
+      document.getElementById("footerPhone").textContent = c.phone || "";
+      document.getElementById("footerHours").textContent = hours;
+
+      const services = clinicData.services || [];
+      document.getElementById("serviceCountStat").textContent = services.length;
+      const grid = document.getElementById("servicesGrid");
+      const select = document.getElementById("serviceSelect");
+      const prevVal = select.value;
+
+      grid.innerHTML = "";
+      select.innerHTML = "";
+      services.forEach(s => {
+        const sName = lang === "ar" ? s.name_ar : s.name_en;
+        const spec = lang === "ar" ? s.specialty_ar : s.specialty_en;
+        const desc = lang === "ar" ? s.description_ar : s.description_en;
+
+        const card = document.createElement("div");
+        card.className = "svc-card";
+        card.innerHTML = `
+          <span class="svc-tag">${spec}</span>
+          <h3>${sName}</h3>
+          <p>${desc}</p>
+          <div class="svc-meta">
+            <span>${s.doctor_name} · ${s.duration_minutes} ${I18N[lang].min}</span>
+            <span class="svc-price">$${s.price}</span>
+          </div>`;
+        card.onclick = () => {
+          document.querySelectorAll(".svc-card").forEach(x => x.classList.remove("selected"));
+          card.classList.add("selected");
+          select.value = String(s.id);
+          document.getElementById("booking").scrollIntoView({ behavior: "smooth" });
+        };
+        grid.appendChild(card);
+
+        const opt = document.createElement("option");
+        opt.value = String(s.id);
+        opt.textContent = `${sName} — $${s.price}`;
+        select.appendChild(opt);
+      });
+      if (prevVal) select.value = prevVal;
+    }
+
+    async function loadSlots() {
+      const d = document.getElementById("dateInput").value;
+      if (!d) return;
+      const res = await fetch(`${API_BASE}/api/v1/slots?date=${encodeURIComponent(d)}`);
+      const data = await res.json();
+      const grid = document.getElementById("slotsGrid");
+      const hidden = document.getElementById("selectedSlot");
+      hidden.value = "";
+      grid.innerHTML = "";
+      (data.slots || []).forEach(slot => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "slot-btn";
+        btn.textContent = slot.time;
+        btn.disabled = !slot.available;
+        btn.onclick = () => {
+          document.querySelectorAll(".slot-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          hidden.value = slot.time;
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    async function init() {
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().split("T")[0];
+      document.getElementById("dateInput").value = tomorrow;
+      const res = await fetch(`${API_BASE}/api/v1/clinic/public`);
+      clinicData = await res.json();
+      applyLang();
+      await loadSlots();
+    }
+
+    document.getElementById("langToggle").onclick = () => {
+      lang = lang === "ar" ? "en" : "ar";
+      applyLang();
+    };
+    document.getElementById("dateInput").addEventListener("change", loadSlots);
+
+    document.getElementById("bookingForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const time_slot = document.getElementById("selectedSlot").value;
+      if (!time_slot) {
+        setAlert("bookingAlert", I18N[lang].select_slot_err, "error");
+        return;
+      }
+      const payload = {
+        service_id: Number(document.getElementById("serviceSelect").value),
+        appointment_date: document.getElementById("dateInput").value,
+        time_slot,
+        urgency: document.getElementById("urgencySelect").value,
+        patient_name: document.getElementById("patientName").value.trim(),
+        phone: document.getElementById("patientPhone").value.trim(),
+        notes: document.getElementById("patientNotes").value.trim(),
+        source: "web",
+      };
+      const res = await fetch(`${API_BASE}/api/v1/appointments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAlert("bookingAlert", data.detail || "Booking failed", "error");
+        await loadSlots();
+        return;
+      }
+      const appt = data.appointment;
+      document.getElementById("bookingAlert").className = "alert";
+      document.getElementById("modalRef").textContent = appt.reference_code;
+      const sName = lang === "ar" ? appt.service_name_ar : appt.service_name_en;
+      document.getElementById("modalDetails").innerHTML =
+        `<div><strong>${appt.patient_name}</strong> · ${appt.phone}</div>
+         <div>${sName} ($${appt.price_snapshot})</div>
+         <div>${appt.appointment_date} @ ${appt.time_slot}</div>`;
+      const wa = (clinicData.clinic.whatsapp || "").replace(/\D/g, "");
+      const waText = encodeURIComponent(`Hello, confirming booking ${appt.reference_code} for ${appt.patient_name} on ${appt.appointment_date} at ${appt.time_slot}.`);
+      document.getElementById("modalWhatsapp").href = `https://wa.me/${wa}?text=${waText}`;
+      document.getElementById("confirmModal").classList.add("open");
+      document.getElementById("bookingForm").reset();
+      document.getElementById("dateInput").value = appt.appointment_date;
+      await loadSlots();
+    });
+
+    document.getElementById("closeModalBtn").onclick = () => {
+      document.getElementById("confirmModal").classList.remove("open");
+    };
+
+    document.getElementById("leadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        full_name: document.getElementById("leadName").value.trim(),
+        phone: document.getElementById("leadPhone").value.trim(),
+        topic: document.getElementById("leadTopic").value.trim(),
+        message: document.getElementById("leadMsg").value.trim(),
+        priority: "medium",
+      };
+      const res = await fetch(`${API_BASE}/api/v1/leads`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAlert("leadAlert", data.detail || "Could not submit inquiry", "error");
+        return;
+      }
+      setAlert("leadAlert", lang === "ar" ? "تم إرسال طلبك بنجاح، سنتواصل معك قريباً." : "Inquiry sent! We will contact you shortly.", "success");
+      document.getElementById("leadForm").reset();
+    });
+
+    document.getElementById("lookupForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ref = document.getElementById("lookupInput").value.trim();
+      const box = document.getElementById("lookupResult");
+      const res = await fetch(`${API_BASE}/api/v1/appointments/lookup?ref=${encodeURIComponent(ref)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        box.innerHTML = `<span style="color:var(--danger)">${data.detail || "Not found"}</span>`;
+        return;
+      }
+      const a = data.appointment;
+      const sName = lang === "ar" ? a.service_name_ar : a.service_name_en;
+      box.innerHTML = `
+        <div style="background:#f8fafc; border:1px solid var(--border); border-radius:10px; padding:12px;">
+          <div><strong>${a.reference_code}</strong> — <span style="color:var(--teal); font-weight:700">${a.status.toUpperCase()}</span></div>
+          <div>${a.patient_name} · ${sName}</div>
+          <div style="color:var(--muted)">${a.appointment_date} @ ${a.time_slot}</div>
+        </div>`;
+    });
+
+    init();
+  </script>
+</body>
+</html>
